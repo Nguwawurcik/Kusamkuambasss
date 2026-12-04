@@ -101,6 +101,21 @@ main{max-width:800px; margin:0 auto; padding:24px 20px 80px;}
   font-size:.82rem;
   margin:0 auto 28px;
 }
+.editor-preview{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:14px;
+  margin:12px 0;
+}
+.preview-label{
+  font-family:Arial,sans-serif;
+  color:var(--muted);
+  font-size:.78rem;
+  margin-bottom:8px;
+}
+.editor-preview .body{white-space:pre-wrap; line-height:1.8; font-size:1rem;}
+.editor-preview .story-photo{margin-top:12px;}
 .toolbar{display:flex; gap:10px; justify-content:flex-end; margin-top:10px; flex-wrap:wrap;}
 #reader .title{font-size:2rem; margin:10px 0 4px;}
 #reader .meta{font-family:Arial,sans-serif; color:var(--muted); font-size:0.85rem; margin-bottom:24px;}
