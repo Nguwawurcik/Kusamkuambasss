@@ -65,25 +65,30 @@ main{max-width:800px; margin:0 auto; padding:24px 20px 80px;}
 }
 #editor input[type=text]{font-size:1.4rem; font-family:Georgia,serif;}
 #editor textarea{min-height:50vh; line-height:1.7; resize:vertical;}
-.photo-tools{
-  display:grid;
-  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
-  gap:10px;
-  background:var(--surface);
+.story-writing{position:relative; margin-bottom:12px;}
+#editor .story-writing textarea{display:block; min-height:50vh; margin:0; padding-top:54px;}
+.add-photo-btn{
+  position:absolute;
+  top:10px;
+  left:10px;
+  z-index:1;
+  background:var(--surface2);
+  color:var(--text);
   border:1px solid var(--border);
+  padding:7px 11px;
+  font-size:.82rem;
+  font-family:Arial,sans-serif;
+  font-weight:600;
   border-radius:8px;
-  padding:12px;
-  margin-bottom:12px;
-  align-items:center;
+  cursor:pointer;
+  touch-action:manipulation;
+  user-select:none;
 }
-.photo-tools input[type=text], .photo-tools input[type=file]{margin:0!important; width:100%;}
-.photo-tools input[type=text]{font-size:.95rem!important;}
-.photo-tools input[type=file]{color:var(--muted); font-family:Arial,sans-serif; font-size:.85rem;}
-.photo-tools button{justify-self:start;}
 .story-photo{
   display:block;
-  width:min(100%,620px);
-  max-height:520px;
+  width:100%;
+  max-width:620px;
+  aspect-ratio:16/9;
   object-fit:cover;
   margin:28px auto 8px;
   border-radius:10px;
@@ -102,7 +107,5 @@ main{max-width:800px; margin:0 auto; padding:24px 20px 80px;}
 #reader .body{white-space:pre-wrap; line-height:1.9; font-size:1.1rem;}
 .backlink{font-family:Arial,sans-serif; color:var(--accent); cursor:pointer; font-size:0.9rem; display:inline-block; margin-bottom:16px;}
 @media (max-width:600px){
-  .photo-tools{grid-template-columns:1fr;}
-  .photo-tools button{width:100%;}
-  .story-photo{max-height:360px;}
+  .story-photo{aspect-ratio:4/3;}
 }
