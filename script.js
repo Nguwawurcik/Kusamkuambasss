@@ -10,6 +10,10 @@ let photoSelection = {start: 0, end: 0};
 let previewTimer = null;
 let editingImages = {};
 let replacingPhotoId = null;
+let currentView = 'list';
+let navigationEntries = [{app:'ruang-cerita', id:0, view:'list'}];
+let navigationIndex = 0;
+let nextNavigationId = 1;
 
 async function sha256(text){
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -238,7 +242,15 @@ function appendStoryText(container,text){
   });
 }
 
-function show(id){
+function show(id,recordHistory=true){
+  if(recordHistory && id!==currentView){
+    const entry={app:'ruang-cerita',id:nextNavigationId++,view:id};
+    history.pushState(entry,'');
+    navigationEntries=navigationEntries.slice(0,navigationIndex+1);
+    navigationEntries.push(entry);
+    navigationIndex=navigationEntries.length-1;
+  }
+  currentView=id;
   document.getElementById('listView').classList.toggle('hidden', id!=='list');
   document.getElementById('editor').classList.toggle('hidden', id!=='editor');
   document.getElementById('reader').classList.toggle('hidden', id!=='reader');
@@ -267,7 +279,38 @@ function escapeHtml(str){
   return d.innerHTML;
 }
 
-function goList(){ editingId=null; show('list'); renderList(); }
+function goList(){
+  if(currentView!=='list'){
+    for(let i=navigationIndex-1;i>=0;i--){
+      if(navigationEntries[i].view==='list'){
+        history.go(i-navigationIndex);
+        return;
+      }
+    }
+  }
+  editingId=null;
+  show('list');
+  renderList();
+}
+
+function handleBackNavigation(event){
+  const entry=event.state;
+  if(!entry || entry.app!=='ruang-cerita'){
+    if(currentView!=='list'){
+      editingId=null;
+      renderList();
+      show('list',false);
+    }
+    return;
+  }
+  const index=navigationEntries.findIndex(item=>item.id===entry.id);
+  if(index>=0) navigationIndex=index;
+  if(entry.view==='list'){
+    editingId=null;
+    renderList();
+  }
+  show(entry.view,false);
+}
 
 function newStory(){
   editingId = null;
@@ -346,5 +389,7 @@ document.getElementById('gatePass').addEventListener('keydown', e=>{
   if(e.key === 'Enter') tryLogin();
 });
 
+history.replaceState(navigationEntries[0],'');
+window.addEventListener('popstate',handleBackNavigation);
 checkAuth();
 renderList();
