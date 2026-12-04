@@ -65,8 +65,44 @@ main{max-width:800px; margin:0 auto; padding:24px 20px 80px;}
 }
 #editor input[type=text]{font-size:1.4rem; font-family:Georgia,serif;}
 #editor textarea{min-height:50vh; line-height:1.7; resize:vertical;}
+.photo-tools{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:10px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:12px;
+  margin-bottom:12px;
+  align-items:center;
+}
+.photo-tools input[type=text], .photo-tools input[type=file]{margin:0!important; width:100%;}
+.photo-tools input[type=text]{font-size:.95rem!important;}
+.photo-tools input[type=file]{color:var(--muted); font-family:Arial,sans-serif; font-size:.85rem;}
+.photo-tools button{justify-self:start;}
+.story-photo{
+  display:block;
+  width:min(100%,620px);
+  max-height:520px;
+  object-fit:cover;
+  margin:28px auto 8px;
+  border-radius:10px;
+  border:1px solid var(--border);
+}
+.story-photo-caption{
+  color:var(--muted);
+  text-align:center;
+  font-family:Arial,sans-serif;
+  font-size:.82rem;
+  margin:0 auto 28px;
+}
 .toolbar{display:flex; gap:10px; justify-content:flex-end; margin-top:10px; flex-wrap:wrap;}
 #reader .title{font-size:2rem; margin:10px 0 4px;}
 #reader .meta{font-family:Arial,sans-serif; color:var(--muted); font-size:0.85rem; margin-bottom:24px;}
 #reader .body{white-space:pre-wrap; line-height:1.9; font-size:1.1rem;}
 .backlink{font-family:Arial,sans-serif; color:var(--accent); cursor:pointer; font-size:0.9rem; display:inline-block; margin-bottom:16px;}
+@media (max-width:600px){
+  .photo-tools{grid-template-columns:1fr;}
+  .photo-tools button{width:100%;}
+  .story-photo{max-height:360px;}
+}
