@@ -7,6 +7,7 @@ const PASSWORD_HASH = "2ab03ca7bd60606d722c96b9ab87d989006ff1c71a3742fa1296d0143
 
 let editingId = null;
 let photoSelection = {start: 0, end: 0};
+let previewTimer = null;
 
 async function sha256(text){
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -77,9 +78,10 @@ async function insertPhoto(file){
   const start = Math.min(photoSelection.start,body.value.length);
   const end = Math.min(photoSelection.end,body.value.length);
   body.value = body.value.slice(0,start)+marker+body.value.slice(end);
-  body.focus();
   body.selectionStart = body.selectionEnd = start+marker.length;
   fileInput.value='';
+  updateEditorPreview();
+  document.getElementById('editorPreviewPanel').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 
 function resizeImage(file){
@@ -137,6 +139,20 @@ function renderStoryBody(container,text){
   }
 }
 
+function updateEditorPreview(){
+  const body = document.getElementById('f_body').value;
+  const panel = document.getElementById('editorPreviewPanel');
+  const preview = document.getElementById('editorPreview');
+  if(!body.includes('[[FOTO:')){
+    panel.classList.add('hidden');
+    preview.textContent='';
+    return;
+  }
+  preview.textContent='';
+  renderStoryBody(preview,body);
+  panel.classList.remove('hidden');
+}
+
 function appendStoryText(container,text){
   const paragraphs=text.split(/\n\s*\n/);
   paragraphs.forEach(paragraph=>{
@@ -183,6 +199,7 @@ function newStory(){
   document.getElementById('f_title').value='';
   document.getElementById('f_tags').value='';
   document.getElementById('f_body').value='';
+  updateEditorPreview();
   show('editor');
 }
 
@@ -209,6 +226,7 @@ function editStory(id){
   document.getElementById('f_title').value = s.title||'';
   document.getElementById('f_tags').value = (s.tags||[]).join(', ');
   document.getElementById('f_body').value = s.body||'';
+  updateEditorPreview();
   show('editor');
 }
 
@@ -237,6 +255,10 @@ function deleteCurrent(){
 document.getElementById('newBtn').addEventListener('click', newStory);
 document.getElementById('f_image_file').addEventListener('change', event=>{
   insertPhoto(event.currentTarget.files[0]);
+});
+document.getElementById('f_body').addEventListener('input',()=>{
+  clearTimeout(previewTimer);
+  previewTimer=setTimeout(updateEditorPreview,250);
 });
 
 document.getElementById('gateBtn').addEventListener('click', tryLogin);
