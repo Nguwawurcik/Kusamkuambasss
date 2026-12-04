@@ -6,6 +6,7 @@ const AUTH_KEY = "ruang_cerita_auth_v1";
 const PASSWORD_HASH = "2ab03ca7bd60606d722c96b9ab87d989006ff1c71a3742fa1296d0143efe2c93"; // default: "tokoku123"
 
 let editingId = null;
+let photoSelection = {start: 0, end: 0};
 
 async function sha256(text){
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -48,37 +49,32 @@ function fmtDate(ts){
 }
 function excerpt(t){ return t.length>160 ? t.slice(0,160)+'…' : t; }
 
-async function insertPhoto(){
-  const urlInput = document.getElementById('f_image_url');
-  const fileInput = document.getElementById('f_image_file');
-  const captionInput = document.getElementById('f_image_caption');
+function openPhotoPicker(){
   const body = document.getElementById('f_body');
-  let src = urlInput.value.trim();
+  photoSelection = {start: body.selectionStart, end: body.selectionEnd};
+  document.getElementById('f_image_file').click();
+}
 
-  if(fileInput.files && fileInput.files[0]){
-    try{
-      src = await resizeImage(fileInput.files[0]);
-    }catch(error){
-      alert('Foto tidak dapat dibaca.');
-      return;
-    }
-  }
-
-  if(!src){
-    alert('Pilih foto atau masukkan URL foto terlebih dahulu.');
+async function insertPhoto(file){
+  const fileInput = document.getElementById('f_image_file');
+  const body = document.getElementById('f_body');
+  if(!file) return;
+  let src;
+  try{
+    src = await resizeImage(file);
+  }catch(error){
+    alert('Foto tidak dapat dibaca.');
+    fileInput.value='';
     return;
   }
 
-  const caption = captionInput.value.trim();
-  const marker = `\n[[FOTO:${src}|${caption}]]\n`;
-  const start = body.selectionStart ?? body.value.length;
-  const end = body.selectionEnd ?? start;
+  const marker = `\n[[FOTO:${src}|]]\n`;
+  const start = Math.min(photoSelection.start,body.value.length);
+  const end = Math.min(photoSelection.end,body.value.length);
   body.value = body.value.slice(0,start)+marker+body.value.slice(end);
   body.focus();
   body.selectionStart = body.selectionEnd = start+marker.length;
-  urlInput.value='';
   fileInput.value='';
-  captionInput.value='';
 }
 
 function resizeImage(file){
@@ -89,12 +85,16 @@ function resizeImage(file){
       const img = new Image();
       img.onerror = reject;
       img.onload = ()=>{
-        const maxWidth = 1200;
-        const scale = Math.min(1,maxWidth/img.width);
+        const maxDimension = 1200;
+        const scale = Math.min(1,maxDimension/Math.max(img.width,img.height));
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(img.width*scale);
         canvas.height = Math.round(img.height*scale);
         const ctx = canvas.getContext('2d');
+        if(!ctx){
+          reject(new Error('Canvas tidak tersedia.'));
+          return;
+        }
         ctx.drawImage(img,0,0,canvas.width,canvas.height);
         resolve(canvas.toDataURL('image/jpeg',0.82));
       };
@@ -230,6 +230,9 @@ function deleteCurrent(){
 }
 
 document.getElementById('newBtn').addEventListener('click', newStory);
+document.getElementById('f_image_file').addEventListener('change', event=>{
+  insertPhoto(event.target.files[0]);
+});
 
 document.getElementById('gateBtn').addEventListener('click', tryLogin);
 document.getElementById('gatePass').addEventListener('keydown', e=>{
