@@ -48,6 +48,100 @@ function fmtDate(ts){
 }
 function excerpt(t){ return t.length>160 ? t.slice(0,160)+'…' : t; }
 
+async function insertPhoto(){
+  const urlInput = document.getElementById('f_image_url');
+  const fileInput = document.getElementById('f_image_file');
+  const captionInput = document.getElementById('f_image_caption');
+  const body = document.getElementById('f_body');
+  let src = urlInput.value.trim();
+
+  if(fileInput.files && fileInput.files[0]){
+    try{
+      src = await resizeImage(fileInput.files[0]);
+    }catch(error){
+      alert('Foto tidak dapat dibaca.');
+      return;
+    }
+  }
+
+  if(!src){
+    alert('Pilih foto atau masukkan URL foto terlebih dahulu.');
+    return;
+  }
+
+  const caption = captionInput.value.trim();
+  const marker = `\n[[FOTO:${src}|${caption}]]\n`;
+  const start = body.selectionStart ?? body.value.length;
+  const end = body.selectionEnd ?? start;
+  body.value = body.value.slice(0,start)+marker+body.value.slice(end);
+  body.focus();
+  body.selectionStart = body.selectionEnd = start+marker.length;
+  urlInput.value='';
+  fileInput.value='';
+  captionInput.value='';
+}
+
+function resizeImage(file){
+  return new Promise((resolve,reject)=>{
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = ()=>{
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = ()=>{
+        const maxWidth = 1200;
+        const scale = Math.min(1,maxWidth/img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width*scale);
+        canvas.height = Math.round(img.height*scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img,0,0,canvas.width,canvas.height);
+        resolve(canvas.toDataURL('image/jpeg',0.82));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderStoryBody(container,text){
+  const pattern = /\[\[FOTO:([\s\S]*?)\|([\s\S]*?)\]\]/g;
+  let lastIndex=0;
+  let match;
+  while((match=pattern.exec(text))!==null){
+    if(match.index>lastIndex){
+      appendStoryText(container,text.slice(lastIndex,match.index));
+    }
+    const figure = document.createElement('figure');
+    const image = document.createElement('img');
+    image.className='story-photo';
+    image.src=match[1];
+    image.alt=match[2]||'Foto cerita';
+    figure.appendChild(image);
+    if(match[2]){
+      const caption=document.createElement('figcaption');
+      caption.className='story-photo-caption';
+      caption.textContent=match[2];
+      figure.appendChild(caption);
+    }
+    container.appendChild(figure);
+    lastIndex=pattern.lastIndex;
+  }
+  if(lastIndex<text.length){
+    appendStoryText(container,text.slice(lastIndex));
+  }
+}
+
+function appendStoryText(container,text){
+  const paragraphs=text.split(/\n\s*\n/);
+  paragraphs.forEach(paragraph=>{
+    if(!paragraph.trim()) return;
+    const div=document.createElement('div');
+    div.textContent=paragraph;
+    container.appendChild(div);
+  });
+}
+
 function show(id){
   document.getElementById('listView').classList.toggle('hidden', id!=='list');
   document.getElementById('editor').classList.toggle('hidden', id!=='editor');
@@ -94,11 +188,12 @@ function openStory(id){
     <span class="backlink" onclick="goList()">&larr; Kembali</span>
     <div class="title">${escapeHtml(s.title||'(Tanpa judul)')}</div>
     <div class="meta">Diperbarui ${fmtDate(s.updated)} &middot; ${(s.tags||[]).join(', ')}</div>
-    <div class="body">${escapeHtml(s.body||'')}</div>
+    <div class="body" id="storyBody"></div>
     <div class="toolbar">
       <button class="secondary" onclick="editStory('${s.id}')">Edit</button>
     </div>
   `;
+  renderStoryBody(document.getElementById('storyBody'),s.body||'');
   show('reader');
 }
 
