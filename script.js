@@ -8,6 +8,8 @@ const PASSWORD_HASH = "2ab03ca7bd60606d722c96b9ab87d989006ff1c71a3742fa1296d0143
 let editingId = null;
 let photoSelection = {start: 0, end: 0};
 let previewTimer = null;
+let editingImages = {};
+let replacingPhotoId = null;
 
 async function sha256(text){
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -59,6 +61,11 @@ function excerpt(t){ return t.length>160 ? t.slice(0,160)+'…' : t; }
 function savePhotoSelection(){
   const body = document.getElementById('f_body');
   photoSelection = {start: body.selectionStart, end: body.selectionEnd};
+  replacingPhotoId = null;
+}
+
+function createPhotoId(){
+  return 'img_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);
 }
 
 async function insertPhoto(file){
@@ -71,14 +78,22 @@ async function insertPhoto(file){
   }catch(error){
     alert('Foto tidak dapat dibaca.');
     fileInput.value='';
+    replacingPhotoId=null;
     return;
   }
 
-  const marker = `\n[[FOTO:${src}|]]\n`;
-  const start = Math.min(photoSelection.start,body.value.length);
-  const end = Math.min(photoSelection.end,body.value.length);
-  body.value = body.value.slice(0,start)+marker+body.value.slice(end);
-  body.selectionStart = body.selectionEnd = start+marker.length;
+  if(replacingPhotoId){
+    editingImages[replacingPhotoId]=src;
+    replacingPhotoId=null;
+  }else{
+    const id=createPhotoId();
+    editingImages[id]=src;
+    const marker = `\n[[FOTO:${id}|]]\n`;
+    const start = Math.min(photoSelection.start,body.value.length);
+    const end = Math.min(photoSelection.end,body.value.length);
+    body.value = body.value.slice(0,start)+marker+body.value.slice(end);
+    body.selectionStart = body.selectionEnd = start+marker.length;
+  }
   fileInput.value='';
   updateEditorPreview();
   document.getElementById('editorPreviewPanel').scrollIntoView({behavior:'smooth',block:'nearest'});
@@ -111,7 +126,7 @@ function resizeImage(file){
   });
 }
 
-function renderStoryBody(container,text){
+function renderStoryBody(container,text,images={},editable=false){
   const pattern = /\[\[FOTO:([\s\S]*?)\|([\s\S]*?)\]\]/g;
   let lastIndex=0;
   let match;
@@ -121,8 +136,9 @@ function renderStoryBody(container,text){
     }
     const figure = document.createElement('figure');
     const image = document.createElement('img');
+    const source = images[match[1]] || match[1];
     image.className='story-photo';
-    image.src=match[1];
+    image.src=source;
     image.alt=match[2]||'Foto cerita';
     figure.appendChild(image);
     if(match[2]){
@@ -131,12 +147,36 @@ function renderStoryBody(container,text){
       caption.textContent=match[2];
       figure.appendChild(caption);
     }
+    if(editable){
+      const photoId=match[1];
+      const actions=document.createElement('div');
+      actions.className='photo-actions';
+      const replace=document.createElement('label');
+      replace.htmlFor='f_image_file';
+      replace.className='photo-action-button';
+      replace.textContent='Ganti foto';
+      replace.addEventListener('click',()=>{replacingPhotoId=photoId;});
+      const remove=document.createElement('button');
+      remove.type='button';
+      remove.className='photo-action-button';
+      remove.textContent='Hapus foto';
+      remove.addEventListener('click',()=>removePhoto(photoId));
+      actions.append(replace,remove);
+      figure.appendChild(actions);
+    }
     container.appendChild(figure);
     lastIndex=pattern.lastIndex;
   }
   if(lastIndex<text.length){
     appendStoryText(container,text.slice(lastIndex));
   }
+}
+
+function removePhoto(photoId){
+  const body=document.getElementById('f_body');
+  body.value=body.value.replace(/\[\[FOTO:([\s\S]*?)\|([\s\S]*?)\]\]/g,(marker,id)=>id===photoId?'\n':marker);
+  delete editingImages[photoId];
+  updateEditorPreview();
 }
 
 function updateEditorPreview(){
@@ -149,7 +189,7 @@ function updateEditorPreview(){
     return;
   }
   preview.textContent='';
-  renderStoryBody(preview,body);
+  renderStoryBody(preview,body,editingImages,true);
   panel.classList.remove('hidden');
 }
 
@@ -196,6 +236,8 @@ function goList(){ editingId=null; show('list'); renderList(); }
 
 function newStory(){
   editingId = null;
+  editingImages = {};
+  replacingPhotoId = null;
   document.getElementById('f_title').value='';
   document.getElementById('f_tags').value='';
   document.getElementById('f_body').value='';
@@ -215,7 +257,7 @@ function openStory(id){
       <button class="secondary" onclick="editStory('${s.id}')">Edit</button>
     </div>
   `;
-  renderStoryBody(document.getElementById('storyBody'),s.body||'');
+  renderStoryBody(document.getElementById('storyBody'),s.body||'',s.images||{});
   show('reader');
 }
 
@@ -223,9 +265,17 @@ function editStory(id){
   const s = load().find(x=>x.id===id);
   if(!s) return;
   editingId = id;
+  editingImages = {...(s.images||{})};
+  replacingPhotoId = null;
+  const storyBody=(s.body||'').replace(/\[\[FOTO:([\s\S]*?)\|([\s\S]*?)\]\]/g,(marker,source,caption)=>{
+    if(!source.startsWith('data:image/')) return marker;
+    const photoId=createPhotoId();
+    editingImages[photoId]=source;
+    return `[[FOTO:${photoId}|${caption}]]`;
+  });
   document.getElementById('f_title').value = s.title||'';
   document.getElementById('f_tags').value = (s.tags||[]).join(', ');
-  document.getElementById('f_body').value = s.body||'';
+  document.getElementById('f_body').value = storyBody;
   updateEditorPreview();
   show('editor');
 }
@@ -237,9 +287,9 @@ function saveStory(){
   if(!title && !body){ goList(); return; }
   let all = load();
   if(editingId){
-    all = all.map(s=> s.id===editingId ? {...s, title, body, tags, updated:Date.now()} : s);
+    all = all.map(s=> s.id===editingId ? {...s, title, body, tags, images:editingImages, updated:Date.now()} : s);
   } else {
-    all.push({id: 'id_'+Date.now()+Math.random().toString(36).slice(2), title, body, tags, updated:Date.now(), created:Date.now()});
+    all.push({id: 'id_'+Date.now()+Math.random().toString(36).slice(2), title, body, tags, images:editingImages, updated:Date.now(), created:Date.now()});
   }
   if(!save(all)) return;
   goList();
