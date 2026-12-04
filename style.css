@@ -94,6 +94,7 @@ main{max-width:800px; margin:0 auto; padding:24px 20px 80px;}
   border-radius:10px;
   border:1px solid var(--border);
 }
+#reader .body figure, .editor-preview figure{margin-left:0; margin-right:0;}
 .story-photo-caption{
   color:var(--muted);
   text-align:center;
@@ -122,5 +123,5 @@ main{max-width:800px; margin:0 auto; padding:24px 20px 80px;}
 #reader .body{white-space:pre-wrap; line-height:1.9; font-size:1.1rem;}
 .backlink{font-family:Arial,sans-serif; color:var(--accent); cursor:pointer; font-size:0.9rem; display:inline-block; margin-bottom:16px;}
 @media (max-width:600px){
-  .story-photo{aspect-ratio:4/3;}
+  .story-photo{max-width:none; aspect-ratio:1/1;}
 }
