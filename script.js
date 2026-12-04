@@ -14,6 +14,8 @@ let currentView = 'list';
 let navigationEntries = [{app:'ruang-cerita', id:0, view:'list'}];
 let navigationIndex = 0;
 let nextNavigationId = 1;
+let lastBackAt = 0;
+let backToastTimer = null;
 
 async function sha256(text){
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -237,7 +239,17 @@ function appendStoryText(container,text){
   paragraphs.forEach(paragraph=>{
     if(!paragraph.trim()) return;
     const div=document.createElement('div');
-    div.textContent=paragraph;
+    const boldPattern=/\*\*([\s\S]+?)\*\*/g;
+    let lastIndex=0;
+    let match;
+    while((match=boldPattern.exec(paragraph))!==null){
+      div.appendChild(document.createTextNode(paragraph.slice(lastIndex,match.index)));
+      const strong=document.createElement('strong');
+      strong.textContent=match[1];
+      div.appendChild(strong);
+      lastIndex=boldPattern.lastIndex;
+    }
+    div.appendChild(document.createTextNode(paragraph.slice(lastIndex)));
     container.appendChild(div);
   });
 }
@@ -295,6 +307,21 @@ function goList(){
 
 function handleBackNavigation(event){
   const entry=event.state;
+  if(entry && entry.app==='ruang-cerita' && entry.view==='list' && currentView==='list'){
+    const now=Date.now();
+    if(now-lastBackAt<2000){
+      lastBackAt=0;
+      history.back();
+      return;
+    }
+    lastBackAt=now;
+    history.pushState({...entry,backGuard:true},'');
+    const toast=document.getElementById('backToast');
+    toast.classList.remove('hidden');
+    clearTimeout(backToastTimer);
+    backToastTimer=setTimeout(()=>toast.classList.add('hidden'),1800);
+    return;
+  }
   if(!entry || entry.app!=='ruang-cerita'){
     if(currentView!=='list'){
       editingId=null;
@@ -390,6 +417,7 @@ document.getElementById('gatePass').addEventListener('keydown', e=>{
 });
 
 history.replaceState(navigationEntries[0],'');
+history.pushState({...navigationEntries[0],backGuard:true},'');
 window.addEventListener('popstate',handleBackNavigation);
 checkAuth();
 renderList();
