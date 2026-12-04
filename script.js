@@ -42,17 +42,22 @@ function load(){
   try{ return JSON.parse(localStorage.getItem(LS_KEY)) || []; }catch(e){ return []; }
 }
 function save(all){
-  try{ localStorage.setItem(LS_KEY, JSON.stringify(all)); }catch(e){}
+  try{
+    localStorage.setItem(LS_KEY, JSON.stringify(all));
+    return true;
+  }catch(e){
+    alert('Cerita tidak dapat disimpan. Penyimpanan browser mungkin penuh; hapus cerita lama atau kurangi jumlah foto.');
+    return false;
+  }
 }
 function fmtDate(ts){
   return new Date(ts).toLocaleDateString('id-ID', {day:'numeric', month:'long', year:'numeric'});
 }
 function excerpt(t){ return t.length>160 ? t.slice(0,160)+'…' : t; }
 
-function openPhotoPicker(){
+function savePhotoSelection(){
   const body = document.getElementById('f_body');
   photoSelection = {start: body.selectionStart, end: body.selectionEnd};
-  document.getElementById('f_image_file').click();
 }
 
 async function insertPhoto(file){
@@ -85,7 +90,7 @@ function resizeImage(file){
       const img = new Image();
       img.onerror = reject;
       img.onload = ()=>{
-        const maxDimension = 1200;
+        const maxDimension = 1000;
         const scale = Math.min(1,maxDimension/Math.max(img.width,img.height));
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(img.width*scale);
@@ -96,7 +101,7 @@ function resizeImage(file){
           return;
         }
         ctx.drawImage(img,0,0,canvas.width,canvas.height);
-        resolve(canvas.toDataURL('image/jpeg',0.82));
+        resolve(canvas.toDataURL('image/jpeg',0.72));
       };
       img.src = reader.result;
     };
@@ -218,20 +223,20 @@ function saveStory(){
   } else {
     all.push({id: 'id_'+Date.now()+Math.random().toString(36).slice(2), title, body, tags, updated:Date.now(), created:Date.now()});
   }
-  save(all);
+  if(!save(all)) return;
   goList();
 }
 
 function deleteCurrent(){
   if(!editingId){ goList(); return; }
   if(!confirm('Hapus cerita ini?')) return;
-  save(load().filter(s=>s.id!==editingId));
+  if(!save(load().filter(s=>s.id!==editingId))) return;
   goList();
 }
 
 document.getElementById('newBtn').addEventListener('click', newStory);
 document.getElementById('f_image_file').addEventListener('change', event=>{
-  insertPhoto(event.target.files[0]);
+  insertPhoto(event.currentTarget.files[0]);
 });
 
 document.getElementById('gateBtn').addEventListener('click', tryLogin);
