@@ -42,7 +42,28 @@ async function tryLogin(){
 }
 
 function load(){
-  try{ return JSON.parse(localStorage.getItem(LS_KEY)) || []; }catch(e){ return []; }
+  let all;
+  try{
+    all = JSON.parse(localStorage.getItem(LS_KEY)) || [];
+  }catch(e){
+    return [];
+  }
+  if(!Array.isArray(all)) return [];
+
+  let migrated=false;
+  all=all.map(story=>{
+    const updated=migrateLegacyPhotoMarkers(story);
+    if(updated!==story) migrated=true;
+    return updated;
+  });
+  if(migrated){
+    try{
+      localStorage.setItem(LS_KEY,JSON.stringify(all));
+    }catch(error){
+      console.error('Foto cerita lama tidak dapat dimigrasikan ke penyimpanan.',error);
+    }
+  }
+  return all;
 }
 function save(all){
   try{
@@ -66,6 +87,20 @@ function savePhotoSelection(){
 
 function createPhotoId(){
   return 'img_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);
+}
+
+function migrateLegacyPhotoMarkers(story){
+  if(typeof story.body!=='string' || !story.body.includes('[[FOTO:data:image/')) return story;
+  const images={...(story.images||{})};
+  let migrated=false;
+  const body=story.body.replace(/\[\[FOTO:([\s\S]*?)\|([\s\S]*?)\]\]/g,(marker,source,caption)=>{
+    if(!source.startsWith('data:image/')) return marker;
+    const photoId=createPhotoId();
+    images[photoId]=source;
+    migrated=true;
+    return `[[FOTO:${photoId}|${caption}]]`;
+  });
+  return migrated ? {...story,body,images} : story;
 }
 
 async function insertPhoto(file){
@@ -262,20 +297,15 @@ function openStory(id){
 }
 
 function editStory(id){
-  const s = load().find(x=>x.id===id);
-  if(!s) return;
+  const found = load().find(x=>x.id===id);
+  if(!found) return;
+  const s=migrateLegacyPhotoMarkers(found);
   editingId = id;
   editingImages = {...(s.images||{})};
   replacingPhotoId = null;
-  const storyBody=(s.body||'').replace(/\[\[FOTO:([\s\S]*?)\|([\s\S]*?)\]\]/g,(marker,source,caption)=>{
-    if(!source.startsWith('data:image/')) return marker;
-    const photoId=createPhotoId();
-    editingImages[photoId]=source;
-    return `[[FOTO:${photoId}|${caption}]]`;
-  });
   document.getElementById('f_title').value = s.title||'';
   document.getElementById('f_tags').value = (s.tags||[]).join(', ');
-  document.getElementById('f_body').value = storyBody;
+  document.getElementById('f_body').value = s.body||'';
   updateEditorPreview();
   show('editor');
 }
