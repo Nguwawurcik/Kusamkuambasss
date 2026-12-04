@@ -31,6 +31,12 @@
     <span class="backlink" onclick="goList()">&larr; Kembali</span>
     <input type="text" id="f_title" placeholder="Judul cerita...">
     <input type="text" id="f_tags" placeholder="Tag (pisahkan koma, misal: horor, drama)">
+    <div class="photo-tools">
+      <input type="text" id="f_image_url" placeholder="URL foto (opsional)">
+      <input type="file" id="f_image_file" accept="image/*">
+      <input type="text" id="f_image_caption" placeholder="Keterangan foto (opsional)">
+      <button type="button" class="secondary" onclick="insertPhoto()">+ Sisipkan Foto</button>
+    </div>
     <textarea id="f_body" placeholder="Tulis ceritamu di sini..."></textarea>
     <div class="toolbar">
       <button class="ghost" onclick="deleteCurrent()">Hapus</button>
